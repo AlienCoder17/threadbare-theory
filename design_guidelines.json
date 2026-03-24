@@ -1,0 +1,150 @@
+{
+  "project_name": "Threadbare Theory",
+  "theme_strategy": {
+    "theme_mode": "dark_only",
+    "description": "Dark luxury and interactive theme with deep black backgrounds, gold/metallic accents, and cinematic mood.",
+    "archetype": "JEWEL & LUXURY (Premium, Depth, Mystery)",
+    "aesthetic": "High-end editorial fashion, avant-garde, sleek and dramatic."
+  },
+  "typography": {
+    "headings": {
+      "font_family": "'Cormorant Garamond', serif",
+      "weights": ["300", "400", "600"],
+      "usage": "Massive hero typography, product titles. Must use tracking-tighter for impact."
+    },
+    "body": {
+      "font_family": "'Inter', sans-serif",
+      "weights": ["300", "400"],
+      "usage": "Clean, highly readable body copy, descriptions, navigation."
+    },
+    "labels": {
+      "font_family": "'Inter', sans-serif",
+      "style": "uppercase, tracking-[0.2em], text-xs",
+      "usage": "Category labels, small UI elements, metadata."
+    }
+  },
+  "colors": {
+    "background": {
+      "primary": "#050505",
+      "secondary": "#0a0a0a",
+      "glass": "rgba(5, 5, 5, 0.7)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A3A3A3",
+      "muted": "#737373"
+    },
+    "accents": {
+      "gold_primary": "#D4AF37",
+      "champagne": "#F3E5AB",
+      "bronze": "#CD7F32"
+    },
+    "borders": {
+      "default": "rgba(212, 175, 55, 0.2)",
+      "focus": "#D4AF37"
+    }
+  },
+  "visual_enhancers": {
+    "shadows": {
+      "gold_glow": "0 4px 30px rgba(212, 175, 55, 0.15)",
+      "ambient_dark": "0 10px 40px rgba(0,0,0,0.8)"
+    },
+    "glassmorphism": {
+      "header": "backdrop-blur-xl bg-[#050505]/80 border-b border-[#D4AF37]/20",
+      "panels": "backdrop-blur-md bg-[#0a0a0a]/60 border border-white/10"
+    },
+    "textures": "Subtle noise overlay (grain) in background to prevent flat black look."
+  },
+  "layouts_and_grids": {
+    "hero_section": "Asymmetric Bento or split-screen. Large immersive moody editorial image on one side, massive serif typography on the other.",
+    "product_grid": "Generous spacing. grid-cols-1 md:grid-cols-2 lg:grid-cols-4. gap-8 to gap-12. Images should be tall (aspect ratio 4:5 or 3:4).",
+    "style_customizer": "Split layout. Left: Sticky full height image of the outfit. Right: Scrollable grid of accessories (glassmorphism cards) that can be 'Added to Style'.",
+    "general_spacing": "Use p-8 to p-24 for section paddings. Let elements breathe. E-commerce luxury thrives on negative space."
+  },
+  "components_strategy": {
+    "buttons": "Sharp edges (rounded-none or rounded-sm). Primary button: bg-[#D4AF37] text-black hover:bg-[#F3E5AB] transition-colors. Secondary: border border-[#D4AF37]/50 text-[#D4AF37] hover:bg-[#D4AF37]/10.",
+    "cards": "Cardless product presentation. Just the image, then below it the Title and Price. Hovering the image triggers a slow 1.05x scale zoom.",
+    "navigation": "Sticky top, crystal glassmorphism (dark). Centered logo, left/right links.",
+    "ai_chatbot": "Floating bottom-right widget. Dark sleek UI with a subtle gold pulse animation. Title: 'Style Assistant (Claude)'.",
+    "tabs": "For shop categories (Men, Women, Accessories, Shoes), use a minimalist underline style tab system, active state highlighted in gold."
+  },
+  "motion_and_interactions": {
+    "hover_states": "Product images scale (1.05) slowly (0.6s ease). Buttons get a subtle inner glow.",
+    "page_load": "Fade in content sequentially. Images reveal from bottom to top using framer-motion.",
+    "micro_interactions": "Adding accessory to outfit triggers a golden spark/glow on the item."
+  },
+  "accessibility": {
+    "contrast": "Ensure white text on #050505 meets AAA. Gold text (#D4AF37) on black is generally AA for large text.",
+    "focus_states": "Use a 2px solid gold ring for focus states.",
+    "reduced_motion": "Respect prefers-reduced-motion for all framer-motion animations.",
+    "testing": "All interactive and key informational elements MUST include a 'data-testid' attribute."
+  },
+  "media_and_images": {
+    "categories": {
+      "hero_women": [
+        {
+          "url": "https://images.unsplash.com/photo-1766951087359-fe48ea4f2796?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHwzfHxoaWdoJTIwZmFzaGlvbiUyMGVkaXRvcmlhbCUyMGRhcmslMjBtb29keXxlbnwwfHx8fDE3NzQzODMwMjN8MA&ixlib=rb-4.1.0&q=85",
+          "description": "Woman in oversized blazer against a spotlighted wall. Moody high fashion."
+        }
+      ],
+      "hero_featured_outfit": [
+        {
+          "url": "https://images.unsplash.com/photo-1767381819098-4beaccc15a63?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBnb2xkJTIwamV3ZWxyeSUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3NDM4MzAyNHww&ixlib=rb-4.1.0&q=85",
+          "description": "Woman with golden dragonfly headpiece and ring, highly editorial luxury."
+        }
+      ],
+      "men": [
+        {
+          "url": "https://images.pexels.com/photos/11392/pexels-photo-11392.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+          "description": "Black and white dramatic portrait of a man in a denim jacket."
+        }
+      ],
+      "accessories": [
+        {
+          "url": "https://images.unsplash.com/photo-1702721024359-fddf593fef3f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHw0fHxsdXh1cnklMjBnb2xkJTIwamV3ZWxyeSUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3NDM4MzAyNHww&ixlib=rb-4.1.0&q=85",
+          "description": "Black box with a gold ring inside."
+        },
+        {
+          "url": "https://images.unsplash.com/photo-1619525673983-81151d6cc193?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxsdXh1cnklMjBnb2xkJTIwamV3ZWxyeSUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3NDM4MzAyNHww&ixlib=rb-4.1.0&q=85",
+          "description": "Black and silver beaded luxury bracelet."
+        }
+      ],
+      "shoes": [
+        {
+          "url": "https://images.pexels.com/photos/175689/pexels-photo-175689.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+          "description": "Polished brown leather shoes."
+        },
+        {
+          "url": "https://images.pexels.com/photos/2965276/pexels-photo-2965276.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+          "description": "Elegant beige high heel shoe on a wooden surface."
+        }
+      ]
+    },
+    "style": "Images must blend into the dark theme. Use aspect-ratio classes (aspect-[3/4] or aspect-[4/5]) for products to ensure consistency."
+  },
+  "libraries_and_tools": {
+    "icons": "lucide-react (Standard, minimal line icons)",
+    "animations": "framer-motion",
+    "components": "shadcn/ui (Heavily customize border radius to 0 or 2px, adjust borders to gold/dark gray)",
+    "toasts": "sonner"
+  },
+  "instructions_to_main_agent": [
+    "DO NOT use standard 'white background' e-commerce layouts. This is a high-end luxury brand. Stick to #050505 as the primary background.",
+    "For the Style Customizer section: Make it highly interactive. The left side should show the base outfit, and the right side should allow adding accessories (like rings, bags) which update a state and visually 'equip' or show a summary below.",
+    "AI Chatbot: Create a beautifully styled floating widget (bottom right). Title it 'Style AI'. Give it a gold glowing border effect (use tracing beam or box-shadow).",
+    "Font Loading: You MUST import Cormorant Garamond from Google Fonts in the index.html or global CSS.",
+    "All text over images MUST have text-shadow or a gradient overlay underneath to ensure legibility.",
+    "Add 'data-testid' to all buttons and interactive elements.",
+    "Use Named Exports for components, Default Exports for pages.",
+    "DO NOT use complete transparent background in header, overlays, or any surface that has content under it."
+  ],
+  "universal_guidelines": [
+    "You tend to converge toward generic outputs. Avoid 'AI slop' aesthetics. Use extreme asymmetry or stark minimalism.",
+    "Use 2-3x more spacing than usual (p-12, p-16, py-24).",
+    "No generic centered text for paragraphs. Left-align text for readability, center only for dramatic short headings.",
+    "NEVER use emojis for icons. Use the specified lucide-react icons.",
+    "Ensure all components have micro-animations on hover.",
+    "MUST NOT apply universal transition (e.g., transition: all). Add transitions to specific properties.",
+    "MUST NOT center align the app container in CSS."
+  ]
+}
