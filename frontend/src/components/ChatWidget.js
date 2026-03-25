@@ -44,7 +44,7 @@ export function ChatWidget() {
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-[#0a0a0a] border border-[#D4AF37]/40 flex items-center justify-center gold-pulse hover:border-[#D4AF37] transition-colors"
+          className="fixed bottom-20 right-6 z-50 w-14 h-14 bg-[#0a0a0a] border border-[#D4AF37]/40 flex items-center justify-center gold-pulse hover:border-[#D4AF37] transition-colors"
           data-testid="chat-widget-toggle"
         >
           <Sparkles className="w-5 h-5 text-[#D4AF37]" />
