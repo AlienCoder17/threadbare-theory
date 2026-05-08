@@ -8,7 +8,6 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [token, setToken] = useState(() => localStorage.getItem("tt_token"));
 
   const checkAuth = useCallback(async () => {
     // CRITICAL: If returning from OAuth callback, skip the /me check.
@@ -19,23 +18,19 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const headers = {};
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      const res = await fetch(`${API}/auth/me`, { credentials: "include", headers });
+      const res = await fetch(`${API}/auth/me`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setUser(data);
       } else {
         setUser(null);
-        localStorage.removeItem("tt_token");
-        setToken(null);
       }
     } catch {
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     checkAuth();
@@ -52,8 +47,6 @@ export function AuthProvider({ children }) {
       throw new Error(err.detail || "Login failed");
     }
     const data = await res.json();
-    localStorage.setItem("tt_token", data.token);
-    setToken(data.token);
     setUser(data.user);
     return data.user;
   };
@@ -69,8 +62,6 @@ export function AuthProvider({ children }) {
       throw new Error(err.detail || "Registration failed");
     }
     const data = await res.json();
-    localStorage.setItem("tt_token", data.token);
-    setToken(data.token);
     setUser(data.user);
     return data.user;
   };
@@ -98,13 +89,11 @@ export function AuthProvider({ children }) {
     try {
       await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" });
     } catch {}
-    localStorage.removeItem("tt_token");
-    setToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, token, loginWithJWT, register, loginWithGoogle, processSession, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, loginWithJWT, register, loginWithGoogle, processSession, logout, checkAuth }}>
       {children}
     </AuthContext.Provider>
   );

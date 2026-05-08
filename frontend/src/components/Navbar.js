@@ -51,6 +51,11 @@ export function Navbar() {
             <Link to="/style" className="text-sm tracking-[0.15em] uppercase text-white/80 hover:text-[#D4AF37] transition-colors" data-testid="style-nav-link">
               Style Lab
             </Link>
+            {user?.role === "admin" && (
+              <Link to="/admin" className="text-sm tracking-[0.15em] uppercase text-white/80 hover:text-[#D4AF37] transition-colors">
+                Admin
+              </Link>
+            )}
           </nav>
 
           {/* Center logo */}
@@ -126,6 +131,11 @@ export function Navbar() {
                   <Link to="/style" onClick={() => setMobileOpen(false)} className="text-sm tracking-[0.15em] uppercase text-white/80 hover:text-[#D4AF37] py-2" data-testid="mobile-style-link">
                     Style Lab
                   </Link>
+                  {user?.role === "admin" && (
+                    <Link to="/admin" onClick={() => setMobileOpen(false)} className="text-sm tracking-[0.15em] uppercase text-white/80 hover:text-[#D4AF37] py-2">
+                      Admin
+                    </Link>
+                  )}
                   <div className="border-t border-white/10 pt-4 mt-2">
                     {user ? (
                       <>

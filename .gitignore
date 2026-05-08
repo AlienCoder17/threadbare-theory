@@ -77,9 +77,8 @@ agenthub/agents/youtube/db
 .cache/
 
 # Mobile development
-android-sdk/ frontend/node_modules/.cache/default-development/0.pack
--e 
+android-sdk/
+
 # Environment files
 *.env
 *.env.*
-frontend/node_modules/.cache/default-development/0.pack

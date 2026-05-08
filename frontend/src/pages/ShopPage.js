@@ -20,7 +20,9 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (category) setActiveCategory(category);
+    const normalizedCategory = (category || "all").toLowerCase();
+    const isKnownCategory = CATEGORIES.some(c => c.key === normalizedCategory);
+    setActiveCategory(isKnownCategory ? normalizedCategory : "all");
   }, [category]);
 
   useEffect(() => {
@@ -31,7 +33,11 @@ export default function ShopPage() {
     fetch(url)
       .then(r => r.json())
       .then(data => {
-        setProducts(Array.isArray(data) ? data : []);
+        const incoming = Array.isArray(data) ? data : [];
+        const filtered = activeCategory === "all"
+          ? incoming
+          : incoming.filter(p => (p?.category || "").toLowerCase() === activeCategory);
+        setProducts(filtered);
         setLoading(false);
       })
       .catch(() => setLoading(false));

@@ -8,7 +8,7 @@ const CartContext = createContext(null);
 export const useCart = () => useContext(CartContext);
 
 export function CartProvider({ children }) {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const [items, setItems] = useState(() => {
     const saved = localStorage.getItem("tt_cart");
     return saved ? JSON.parse(saved) : [];
@@ -26,9 +26,7 @@ export function CartProvider({ children }) {
   const fetchServerCart = useCallback(async () => {
     if (!user) return;
     try {
-      const headers = { credentials: "include" };
-      if (token) headers.headers = { Authorization: `Bearer ${token}` };
-      const res = await fetch(`${API}/cart`, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const res = await fetch(`${API}/cart`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         if (data.items?.length > 0) {
@@ -36,7 +34,7 @@ export function CartProvider({ children }) {
         }
       }
     } catch {}
-  }, [user, token]);
+  }, [user]);
 
   useEffect(() => {
     fetchServerCart();
@@ -59,17 +57,17 @@ export function CartProvider({ children }) {
     toast.success(`${product.name} added to cart`);
 
     // Sync with server if logged in
-    if (user && token) {
+    if (user) {
       try {
         await fetch(`${API}/cart/add`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ product_id: product.product_id, quantity, size, color }),
         });
       } catch {}
     }
-  }, [user, token]);
+  }, [user]);
 
   const updateQuantity = useCallback(async (productId, quantity) => {
     if (quantity <= 0) {
@@ -77,44 +75,42 @@ export function CartProvider({ children }) {
       return;
     }
     setItems(prev => prev.map(i => i.product_id === productId ? { ...i, quantity } : i));
-    if (user && token) {
+    if (user) {
       try {
         await fetch(`${API}/cart/update/${productId}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ quantity }),
         });
       } catch {}
     }
-  }, [user, token]);
+  }, [user]);
 
   const removeItem = useCallback(async (productId) => {
     setItems(prev => prev.filter(i => i.product_id !== productId));
     toast.info("Item removed from cart");
-    if (user && token) {
+    if (user) {
       try {
         await fetch(`${API}/cart/remove/${productId}`, {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
           credentials: "include",
         });
       } catch {}
     }
-  }, [user, token]);
+  }, [user]);
 
   const clearCart = useCallback(async () => {
     setItems([]);
-    if (user && token) {
+    if (user) {
       try {
         await fetch(`${API}/cart/clear`, {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
           credentials: "include",
         });
       } catch {}
     }
-  }, [user, token]);
+  }, [user]);
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
 

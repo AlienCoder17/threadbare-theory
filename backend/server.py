@@ -5,6 +5,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 import uuid
+import secrets
 import httpx
 import bcrypt
 import jwt as pyjwt
@@ -12,7 +13,11 @@ from pathlib import Path
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime, timezone, timedelta
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+except ModuleNotFoundError:
+    LlmChat = None
+    UserMessage = None
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -24,12 +29,60 @@ db = client[os.environ['DB_NAME']]
 JWT_SECRET = os.environ.get('JWT_SECRET')
 JWT_ALGORITHM = "HS256"
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SAMESITE = os.environ.get("COOKIE_SAMESITE", "lax").lower()
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
+
+async def _dedupe_collection_by_field(collection_name: str, field_name: str) -> int:
+    """
+    Remove duplicate documents by keeping the oldest document per field value.
+    Returns number of removed documents.
+    """
+    pipeline = [
+        {"$sort": {"created_at": 1, "_id": 1}},
+        {
+            "$group": {
+                "_id": f"${field_name}",
+                "ids": {"$push": "$_id"},
+                "count": {"$sum": 1},
+            }
+        },
+        {"$match": {"count": {"$gt": 1}, "_id": {"$ne": None}}},
+    ]
+
+    duplicates = await db[collection_name].aggregate(pipeline).to_list(1000)
+    ids_to_delete = []
+    for item in duplicates:
+        # Keep first (oldest), remove the rest.
+        ids_to_delete.extend(item["ids"][1:])
+
+    if ids_to_delete:
+        result = await db[collection_name].delete_many({"_id": {"$in": ids_to_delete}})
+        return result.deleted_count
+    return 0
+
+
+async def _prepare_db_constraints() -> None:
+    removed_products = await _dedupe_collection_by_field("products", "product_id")
+    removed_outfits = await _dedupe_collection_by_field("outfits", "outfit_id")
+
+    if removed_products or removed_outfits:
+        logger.info(
+            "Removed duplicates: products=%s outfits=%s",
+            removed_products,
+            removed_outfits,
+        )
+
+    # Prevent future duplicates.
+    await db.products.create_index("product_id", unique=True)
+    await db.outfits.create_index("outfit_id", unique=True)
 
 # ── Pydantic Models ──
 
@@ -71,6 +124,10 @@ class ChatMessage(BaseModel):
     message: str
     session_id: str
 
+
+class ProductUpdate(ProductCreate):
+    pass
+
 # ── Auth Helpers ──
 
 def hash_password(password: str) -> str:
@@ -86,6 +143,33 @@ def create_jwt(user_id: str, email: str) -> str:
         "exp": datetime.now(timezone.utc) + timedelta(days=7)
     }
     return pyjwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def is_admin_email(email: str) -> bool:
+    return email.lower() in ADMIN_EMAILS
+
+
+async def create_user_session(user_id: str) -> str:
+    session_token = secrets.token_urlsafe(48)
+    await db.user_sessions.insert_one({
+        "user_id": user_id,
+        "session_token": session_token,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return session_token
+
+
+def set_session_cookie(response: Response, session_token: str) -> None:
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path="/",
+        max_age=7 * 24 * 60 * 60,
+    )
 
 async def get_current_user(request: Request) -> Optional[dict]:
     session_token = request.cookies.get("session_token")
@@ -132,10 +216,17 @@ async def require_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
 
+
+async def require_admin(request: Request) -> dict:
+    user = await require_user(request)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
 # ── Auth Routes ──
 
 @api_router.post("/auth/register")
-async def register(data: UserCreate):
+async def register(data: UserCreate, response: Response):
     existing = await db.users.find_one({"email": data.email}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -143,20 +234,26 @@ async def register(data: UserCreate):
     await db.users.insert_one({
         "user_id": user_id, "email": data.email, "name": data.name,
         "password_hash": hash_password(data.password), "picture": None,
-        "auth_type": "jwt", "created_at": datetime.now(timezone.utc).isoformat()
+        "auth_type": "jwt",
+        "role": "admin" if is_admin_email(data.email) else "customer",
+        "created_at": datetime.now(timezone.utc).isoformat()
     })
     token = create_jwt(user_id, data.email)
-    return {"token": token, "user": {"user_id": user_id, "email": data.email, "name": data.name, "picture": None}}
+    session_token = await create_user_session(user_id)
+    set_session_cookie(response, session_token)
+    return {"token": token, "user": {"user_id": user_id, "email": data.email, "name": data.name, "picture": None, "role": "admin" if is_admin_email(data.email) else "customer"}}
 
 @api_router.post("/auth/login")
-async def login(data: UserLogin):
+async def login(data: UserLogin, response: Response):
     user = await db.users.find_one({"email": data.email}, {"_id": 0})
     if not user or not user.get("password_hash"):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not verify_password(data.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = create_jwt(user["user_id"], user["email"])
-    return {"token": token, "user": {"user_id": user["user_id"], "email": user["email"], "name": user["name"], "picture": user.get("picture")}}
+    session_token = await create_user_session(user["user_id"])
+    set_session_cookie(response, session_token)
+    return {"token": token, "user": {"user_id": user["user_id"], "email": user["email"], "name": user["name"], "picture": user.get("picture"), "role": user.get("role", "customer")}}
 
 @api_router.post("/auth/session")
 async def process_session(data: SessionRequest, response: Response):
@@ -177,12 +274,12 @@ async def process_session(data: SessionRequest, response: Response):
     existing = await db.users.find_one({"email": email}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
-        await db.users.update_one({"email": email}, {"$set": {"name": name, "picture": picture}})
+        await db.users.update_one({"email": email}, {"$set": {"name": name, "picture": picture, "role": "admin" if is_admin_email(email) else existing.get("role", "customer")}})
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         await db.users.insert_one({
             "user_id": user_id, "email": email, "name": name, "picture": picture,
-            "auth_type": "google", "created_at": datetime.now(timezone.utc).isoformat()
+            "auth_type": "google", "role": "admin" if is_admin_email(email) else "customer", "created_at": datetime.now(timezone.utc).isoformat()
         })
 
     await db.user_sessions.insert_one({
@@ -191,22 +288,22 @@ async def process_session(data: SessionRequest, response: Response):
         "created_at": datetime.now(timezone.utc).isoformat()
     })
 
-    response.set_cookie(key="session_token", value=session_token, httponly=True, secure=True, samesite="none", path="/", max_age=7*24*60*60)
-    return {"user": {"user_id": user_id, "email": email, "name": name, "picture": picture}}
+    set_session_cookie(response, session_token)
+    return {"user": {"user_id": user_id, "email": email, "name": name, "picture": picture, "role": "admin" if is_admin_email(email) else "customer"}}
 
 @api_router.get("/auth/me")
 async def get_me(request: Request):
     user = await get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return {"user_id": user["user_id"], "email": user["email"], "name": user["name"], "picture": user.get("picture")}
+    return {"user_id": user["user_id"], "email": user["email"], "name": user["name"], "picture": user.get("picture"), "role": user.get("role", "customer")}
 
 @api_router.post("/auth/logout")
 async def logout(request: Request, response: Response):
     session_token = request.cookies.get("session_token")
     if session_token:
         await db.user_sessions.delete_one({"session_token": session_token})
-    response.delete_cookie("session_token", path="/", samesite="none", secure=True)
+    response.delete_cookie("session_token", path="/", samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE)
     return {"message": "Logged out"}
 
 # ── Product Routes ──
@@ -231,7 +328,8 @@ async def get_product(product_id: str):
     return product
 
 @api_router.post("/products")
-async def create_product(product: ProductCreate):
+async def create_product(product: ProductCreate, request: Request):
+    await require_admin(request)
     product_id = f"prod_{uuid.uuid4().hex[:12]}"
     doc = product.model_dump()
     doc["product_id"] = product_id
@@ -241,7 +339,8 @@ async def create_product(product: ProductCreate):
     return doc
 
 @api_router.put("/products/{product_id}")
-async def update_product(product_id: str, product: ProductCreate):
+async def update_product(product_id: str, product: ProductUpdate, request: Request):
+    await require_admin(request)
     result = await db.products.update_one({"product_id": product_id}, {"$set": product.model_dump()})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -249,7 +348,8 @@ async def update_product(product_id: str, product: ProductCreate):
     return updated
 
 @api_router.delete("/products/{product_id}")
-async def delete_product(product_id: str):
+async def delete_product(product_id: str, request: Request):
+    await require_admin(request)
     result = await db.products.delete_one({"product_id": product_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -330,6 +430,11 @@ async def send_chat_message(data: ChatMessage):
         "message_id": f"msg_{uuid.uuid4().hex[:12]}", "session_id": data.session_id,
         "role": "user", "content": data.message, "created_at": datetime.now(timezone.utc).isoformat()
     })
+    if LlmChat is None or UserMessage is None:
+        return {
+            "response": "Chat is disabled in local dev (missing 'emergentintegrations').",
+            "message_id": "disabled",
+        }
     try:
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY, session_id=data.session_id,
@@ -382,9 +487,10 @@ async def get_outfit(outfit_id: str):
 
 @api_router.post("/seed")
 async def seed_data():
-    count = await db.products.count_documents({})
-    if count > 0:
-        return {"message": "Data already seeded", "product_count": count}
+    # Idempotent seed: upsert by stable IDs to avoid duplicates across runs
+    existing_count = await db.products.count_documents({})
+    if existing_count > 0:
+        return {"message": "Data already seeded", "product_count": existing_count}
 
     products = [
         {"product_id": "prod_men_001", "name": "Classic Black Blazer", "description": "Impeccably tailored blazer in pure black wool. Sharp shoulders and a slim silhouette.", "price": 289.00, "category": "men", "subcategory": "outerwear", "image_url": "https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?w=600&h=800&fit=crop", "sizes": ["S","M","L","XL"], "colors": ["Black"], "in_stock": True, "featured": True},
@@ -405,10 +511,15 @@ async def seed_data():
         {"product_id": "prod_shoes_004", "name": "Woven Leather Loafers", "description": "Artisan-woven leather loafers. Italian craftsmanship meets modern ease.", "price": 259.00, "category": "shoes", "subcategory": "casual", "image_url": "https://images.unsplash.com/photo-1460353581641-37baddab0fa2?w=600&h=800&fit=crop", "sizes": ["40","41","42","43","44"], "colors": ["Brown"], "in_stock": True, "featured": False},
     ]
 
+    now = datetime.now(timezone.utc).isoformat()
     for p in products:
         p["images"] = p.get("images", [])
-        p["created_at"] = datetime.now(timezone.utc).isoformat()
-    await db.products.insert_many(products)
+        p["created_at"] = p.get("created_at", now)
+        await db.products.update_one(
+            {"product_id": p["product_id"]},
+            {"$setOnInsert": p},
+            upsert=True,
+        )
 
     outfits = [
         {
@@ -430,9 +541,21 @@ async def seed_data():
             "created_at": datetime.now(timezone.utc).isoformat()
         },
     ]
-    await db.outfits.insert_many(outfits)
+    for o in outfits:
+        o["created_at"] = o.get("created_at", now)
+        await db.outfits.update_one(
+            {"outfit_id": o["outfit_id"]},
+            {"$setOnInsert": o},
+            upsert=True,
+        )
 
-    return {"message": "Seeded successfully", "product_count": len(products), "outfit_count": len(outfits)}
+    seeded_product_count = await db.products.count_documents({})
+    seeded_outfit_count = await db.outfits.count_documents({})
+    return {
+        "message": "Seeded successfully",
+        "product_count": seeded_product_count,
+        "outfit_count": seeded_outfit_count,
+    }
 
 # ── App Setup ──
 
@@ -445,6 +568,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+async def startup_db_checks():
+    await _prepare_db_constraints()
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
